@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>愛迪樂ICOPE長者功能評估</title>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- html2canvas for Image Download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+
+        /* Print Specific Styles - Force High Contrast */
+        @media print {
+            @page {
+                size: A4;
+                margin: 0.5cm;
+            }
+            body {
+                background: white;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .no-print, header button, footer, .download-btn-group {
+                display: none !important;
+            }
+            .shadow-lg, .shadow-md {
+                box-shadow: none !important;
+                border: 1px solid #ccc !important;
+            }
+            .animate-fade-in {
+                animation: none !important;
+            }
+            /* Force text color for print */
+            .text-gray-500, .text-gray-600, .text-gray-700 {
+                color: #000000 !important;
+            }
+            .bg-gray-50 {
+                background-color: #f9f9f9 !important; 
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Icons (Inline SVG) ---
+        const IconBase = ({ children, className, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>
+        );
+        const Brain = (props) => (<IconBase {...props}><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-4A2.5 2.5 0 0 1 9.5 2Z" /><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-4A2.5 2.5 0 0 0 14.5 2Z" /></IconBase>);
+        const Activity = (props) => (<IconBase {...props}><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></IconBase>);
+        const Eye = (props) => (<IconBase {...props}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></IconBase>);
+        const Ear = (props) => (<IconBase {...props}><path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a6 6 0 1 1-12 0" /><path d="M15 17v1a2 2 0 1 1-4 0v-1" /></IconBase>);
+        const Utensils = (props) => (<IconBase {...props}><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></IconBase>);
+        const Smile = (props) => (<IconBase {...props}><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" y1="9" x2="9.01" y2="9" /><line x1="15" y1="9" x2="15.01" y2="9" /></IconBase>);
+        const ClipboardCheck = (props) => (<IconBase {...props}><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></IconBase>);
+        const Printer = (props) => (<IconBase {...props}><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></IconBase>);
+        const ChevronRight = (props) => (<IconBase {...props}><path d="m9 18 6-6-6-6" /></IconBase>);
+        const ChevronLeft = (props) => (<IconBase {...props}><path d="m15 18-6-6 6-6" /></IconBase>);
+        const MapPin = (props) => (<IconBase {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></IconBase>);
+        const HeartHandshake = (props) => (<IconBase {...props}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08v0c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.18 0l2.5 2.25c.41.37.58.9.44 1.41l-1 3.75c-.14.53-.55.95-1.07 1.09l-3.25.85a3 3 0 0 1-3.6-1.5l-3-6.5" /></IconBase>);
+        const Download = (props) => (<IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></IconBase>);
+        const ChartPie = (props) => (<IconBase {...props}><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /><path d="M22 12A10 10 0 0 0 12 2v10z" /></IconBase>);
+
+
+        // --- Resources Data (Updated for Non-medical definitions) ---
+        const TAISHAN_RESOURCES = {
+          cognition: [
+            { name: "輔大醫院 神經內科/精神科", address: "新北市泰山區貴子路69號", phone: "(02) 8512-8888", type: "醫療" },
+            { name: "恆友精神科診所", address: "新北市新莊區幸福路560號", phone: "(02) 2990-7909", type: "醫療" },
+            { name: "瑞慶社區發展協會", address: "新北市泰山區永安北路500號2樓", phone: "(03) 302-0177", type: "社區據點/非醫療" },
+            { name: "愛迪樂日間照顧中心", address: "新北市林口區文化一路一段190巷6-2號", phone: "(02) 2601-3638", type: "長照資源/非醫療" }
+          ],
+          mobility: [
+            { name: "衛生福利部樂生療養院", address: "桃園市龜山區萬壽路一段50巷2號", phone: "(02) 8200-6600", type: "醫療" },
+            { name: "倍嘉骨科診所", address: "新北市泰山區泰林路二段204號", phone: "(02) 2909-6530", type: "醫療" },
+            { name: "辭修公園", address: "新北市泰山區辭修路", phone: "-", type: "公園/非醫療" },
+            { name: "泰山國民運動中心", address: "新北市泰山區全興路167號", phone: "(02) 2296-8860", type: "運動中心/非醫療" },
+            { name: "愛迪樂健康促進團隊", address: "新北市林口區四維路201號", phone: "(02) 2601-3638", type: "運動訓練/非醫療" }
+          ],
+          nutrition: [
+            { name: "輔大醫院 營養諮詢門診", address: "新北市泰山區貴子路69號", phone: "(02) 8512-8888", type: "醫療" },
+            { name: "楓樹里/福興里 共餐據點", address: "依泰山區公所公告地點", phone: "-", type: "社區共餐/非醫療" },
+            { name: "泰山區衛生所", address: "新北市泰山區全興路212號3樓", phone: "(02) 2909-9921", type: "社區資源/非醫療" }
+          ],
+          vision: [
+            { name: "普生眼科診所", address: "新北市泰山區明志路1段188號1樓", phone: "(02) 2297-3823", type: "醫療" },
+            { name: "輔大醫院 眼科", address: "新北市泰山區貴子路69號", phone: "(02) 8512-8888", type: "醫療" },
+            { name: "新北市輔具資源中心", address: "新北市蘆洲區集賢路245號9樓", phone: "(02) 8286-7045", type: "輔具資源/非醫療" }
+          ],
+          hearing: [
+            { name: "華科慈善基金會", address: "新北市新店區北新路三段207號", phone: "(02) 8911-1311", type: "非醫療/聽力衛教" },
+            { name: "温法烈耳鼻喉科診所", address: "新北市泰山區泰林路2段175號", phone: "(02) 2909-8253", type: "醫療" },
+            { name: "科林助聽器 (泰山門市)", address: "新北市泰山區明志路一段197號", phone: "(02) 2900-9868", type: "輔具資源/非醫療" }
+          ],
+          depression: [
+            { name: "新北市社區心理衛生中心 (林口分站)", address: "新北市林口區忠孝二路55號2樓", phone: "(02) 2600-6602", type: "非醫療/心理諮商" },
+            { name: "誠心身心醫學診所", address: "新北市新莊區中原路277號", phone: "(02) 8522-8070", type: "醫療" },
+            { name: "新北市立圖書館泰山分館", address: "新北市泰山區全興路212號5樓", phone: "(02) 2909-1727", type: "圖書館/非醫療" }
+          ]
+        };
+
+        // --- Questionnaires (Unchanged) ---
+        const INITIAL_QUESTIONS = [
+          {
+            id: 'cognition',
+            title: '認知功能 (Cognition)',
+            icon: <Brain className="w-6 h-6 text-purple-600" />,
+            items: [
+              { id: 'cog_1', text: '記憶力：請長輩記住三個物品（如：鉛筆、車子、手錶）。過一分鐘後請其複誦。', type: 'boolean', failIf: false },
+              { id: 'cog_2', text: '定向力：請問現在是民國幾年？幾月？幾日？', type: 'boolean', failIf: false },
+              { id: 'cog_3', text: '定向力：請問我們現在在哪裡？', type: 'boolean', failIf: false }
+            ]
+          },
+          {
+            id: 'mobility',
+            title: '行動能力 (Mobility)',
+            icon: <Activity className="w-6 h-6 text-blue-600" />,
+            items: [
+              { id: 'mob_1', text: '雙手抱胸，連續起立坐下5次。', type: 'boolean', failIf: true, label: '是否無法在12秒內完成？' }
+            ]
+          },
+          {
+            id: 'nutrition',
+            title: '營養狀況 (Nutrition)',
+            icon: <Utensils className="w-6 h-6 text-orange-600" />,
+            items: [
+              { id: 'nut_1', text: '過去三個月，體重是否非自願減輕3公斤以上？', type: 'boolean', failIf: true },
+              { id: 'nut_2', text: '過去三個月，是否食慾不振？', type: 'boolean', failIf: true }
+            ]
+          },
+          {
+            id: 'vision',
+            title: '視力 (Vision)',
+            icon: <Eye className="w-6 h-6 text-teal-600" />,
+            items: [
+              { id: 'vis_1', text: '看遠、看近或閱讀是否有困難？', type: 'boolean', failIf: true }
+            ]
+          },
+          {
+            id: 'hearing',
+            title: '聽力 (Hearing)',
+            icon: <Ear className="w-6 h-6 text-pink-600" />,
+            items: [
+              { id: 'hea_1', text: '是否無法聽到正常音量的說話聲（或氣音測試失敗）？', type: 'boolean', failIf: true }
+            ]
+          },
+          {
+            id: 'depression',
+            title: '憂鬱 (Depression)',
+            icon: <Smile className="w-6 h-6 text-yellow-600" />,
+            items: [
+              { id: 'dep_1', text: '過去兩週，是否常感到心情低落、沮喪或絕望？', type: 'boolean', failIf: true },
+              { id: 'dep_2', text: '過去兩週，是否對事物失去興趣或樂趣？', type: 'boolean', failIf: true }
+            ]
+          }
+        ];
+
+        const AD8_QUESTIONS = [
+          "判斷力上的困難 (例如：落入圈套或騙局、財務上不好的決定)",
+          "對活動和嗜好的興趣降低",
+          "重複相同問題、故事和陳述",
+          "在學習如何使用工具、設備和小器具上有困難",
+          "忘記正確的月份和年份",
+          "處理複雜的財務上有困難 (例如：個人或家庭的收支平衡)",
+          "記住約會的時間有困難",
+          "有持續的思考和記憶方面的問題"
+        ];
+
+        const MNA_SF_QUESTIONS = [
+          { q: "A. 過去三個月內是否因食慾不振、消化問題、咀嚼或吞嚥困難而減少食量？", options: [{score: 0, text: "食量嚴重減少"}, {score: 1, text: "食量中度減少"}, {score: 2, text: "食量沒有改變"}] },
+          { q: "B. 過去三個月內體重下降的情況？", options: [{score: 0, text: "體重下降>3公斤"}, {score: 1, text: "不知道"}, {score: 2, text: "體重下降1-3公斤"}, {score: 3, text: "體重沒有下降"}] },
+          { q: "C. 活動能力？", options: [{score: 0, text: "需長期臥床或坐輪椅"}, {score: 1, text: "可下床但不能外出"}, {score: 2, text: "可以外出"}] },
+          { q: "D. 過去三個月內有沒有受到心理創傷或患上急性疾病？", options: [{score: 0, text: "有"}, {score: 2, text: "無"}] },
+          { q: "E. 精神心理問題？", options: [{score: 0, text: "嚴重失智或憂鬱"}, {score: 1, text: "輕度失智"}, {score: 2, text: "無精神心理問題"}] },
+          { q: "F. 身體質量指數 (BMI)？", options: [{score: 0, text: "BMI < 19"}, {score: 1, text: "19 <= BMI < 21"}, {score: 2, text: "21 <= BMI < 23"}, {score: 3, text: "BMI >= 23"}] }
+        ];
+
+        const GDS_15_QUESTIONS = [
+          "1. 您對生活滿意嗎？ (否=1)",
+          "2. 您是否放棄了很多活動和興趣？ (是=1)",
+          "3. 您是否覺得生活空虛？ (是=1)",
+          "4. 您是否常感到厭煩？ (是=1)",
+          "5. 您是否大部分時間精神都很好？ (否=1)",
+          "6. 您是否害怕將有不幸的事發生在您身上？ (是=1)",
+          "7. 您是否大部分時間感到快樂？ (否=1)",
+          "8. 您是否常感到無助？ (是=1)",
+          "9. 您是否寧願留在家裡，而不願出門做新事物？ (是=1)",
+          "10. 您是否覺得記憶力比大多數人差？ (是=1)",
+          "11. 您是否覺得現在活著很美好？ (否=1)",
+          "12. 您是否覺得自己現在很沒用？ (是=1)",
+          "13. 您是否覺得精力充滿？ (否=1)",
+          "14. 您是否覺得現況沒有希望？ (是=1)",
+          "15. 您是否覺得大多數人都比您好？ (是=1)"
+        ];
+
+        // --- Visual Radar Chart Component (High Contrast) ---
+        const RadarChart = ({ status }) => {
+            const width = 300;
+            const height = 300;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = 100;
+            const levels = 4;
+            
+            const keys = ['cognition', 'mobility', 'nutrition', 'vision', 'hearing', 'depression'];
+            const labels = ['認知', '行動', '營養', '視力', '聽力', '憂鬱'];
+            
+            // 1 for Normal, 0.4 for Abnormal
+            const dataValues = keys.map(k => status[k] ? 0.4 : 1);
+            
+            const angleSlice = (Math.PI * 2) / 6;
+
+            const points = dataValues.map((val, i) => {
+                const x = centerX + radius * val * Math.cos(angleSlice * i - Math.PI / 2);
+                const y = centerY + radius * val * Math.sin(angleSlice * i - Math.PI / 2);
+                return `${x},${y}`;
+            }).join(' ');
+
+            const fullPoints = Array(6).fill(1).map((val, i) => {
+                 const x = centerX + radius * Math.cos(angleSlice * i - Math.PI / 2);
+                 const y = centerY + radius * Math.sin(angleSlice * i - Math.PI / 2);
+                 return {x, y, label: labels[i]};
+            });
+
+            return (
+                <div className="flex flex-col items-center">
+                    <svg width={width} height={height} className="bg-white">
+                        {/* Background Grids - Darker gray for visibility */}
+                        {[...Array(levels)].map((_, i) => (
+                            <circle 
+                                key={i} 
+                                cx={centerX} 
+                                cy={centerY} 
+                                r={(radius / levels) * (i + 1)} 
+                                fill="none" 
+                                stroke="#9ca3af" 
+                                strokeWidth="1"
+                            />
+                        ))}
+                        
+                        {/* Axis Lines - Darker gray */}
+                        {fullPoints.map((p, i) => (
+                            <line 
+                                key={i} 
+                                x1={centerX} 
+                                y1={centerY} 
+                                x2={p.x} 
+                                y2={p.y} 
+                                stroke="#9ca3af"
+                                strokeWidth="1"
+                            />
+                        ))}
+
+                        {/* The Data Shape - High contrast colors */}
+                        <polygon points={points} fill="rgba(20, 184, 166, 0.2)" stroke="#0d9488" strokeWidth="3" />
+                        
+                        {/* Dots */}
+                        {dataValues.map((val, i) => {
+                             const x = centerX + radius * val * Math.cos(angleSlice * i - Math.PI / 2);
+                             const y = centerY + radius * val * Math.sin(angleSlice * i - Math.PI / 2);
+                             return (
+                                 <circle key={i} cx={x} cy={y} r="5" fill={val === 1 ? "#0d9488" : "#ef4444"} stroke="#fff" strokeWidth="1" />
+                             );
+                        })}
+
+                        {/* Labels - Pure Black */}
+                        {fullPoints.map((p, i) => {
+                             const textX = p.x + (p.x - centerX) * 0.35;
+                             const textY = p.y + (p.y - centerY) * 0.2;
+                             return (
+                                <text 
+                                    key={i} 
+                                    x={textX} 
+                                    y={textY} 
+                                    textAnchor="middle" 
+                                    dominantBaseline="middle" 
+                                    className="text-sm fill-black font-bold"
+                                    style={{fontSize: '14px', fill: '#000'}}
+                                >
+                                    {p.label}
+                                </text>
+                             );
+                        })}
+                    </svg>
+                    <div className="mt-2 text-xs flex gap-4 text-black font-bold">
+                        <span className="flex items-center"><div className="w-3 h-3 rounded-full bg-teal-600 mr-1 border border-black"></div> 正常 (外圈)</span>
+                        <span className="flex items-center"><div className="w-3 h-3 rounded-full bg-red-500 mr-1 border border-black"></div> 異常 (內縮)</span>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main Component ---
+        function App() {
+          const [step, setStep] = useState(1);
+          const [patientData, setPatientData] = useState({
+            name: '', age: '', gender: 'male', id: '', chiefComplaint: '', visitDate: new Date().toISOString().split('T')[0], type: 'initial'
+          });
+          
+          const [initialResults, setInitialResults] = useState({});
+          const [reEvalResults, setReEvalResults] = useState({
+            ad8: Array(8).fill(false),
+            sppb: { balance: 0, gait: 0, chair: 0 },
+            mna: Array(6).fill(0),
+            gds: Array(15).fill(false)
+          });
+          
+          const reportRef = useRef(null);
+
+          const getDomainStatus = () => {
+            const status = {
+              cognition: !initialResults['cog_1'] || !initialResults['cog_2'] || !initialResults['cog_3'], 
+              mobility: initialResults['mob_1'], 
+              nutrition: initialResults['nut_1'] || initialResults['nut_2'],
+              vision: initialResults['vis_1'],
+              hearing: initialResults['hea_1'],
+              depression: initialResults['dep_1'] || initialResults['dep_2']
+            };
+            return status;
+          };
+
+          const domainStatus = getDomainStatus();
+          const needsReEval = Object.values(domainStatus).some(v => v);
+
+          const handleInitialChange = (id, value) => {
+            setInitialResults(prev => ({ ...prev, [id]: value }));
+          };
+
+          const calculateScores = () => {
+            const ad8Score = reEvalResults.ad8.filter(Boolean).length;
+            const sppbScore = Object.values(reEvalResults.sppb).reduce((a, b) => parseInt(a) + parseInt(b), 0);
+            const mnaScore = reEvalResults.mna.reduce((a, b) => parseInt(a) + parseInt(b), 0);
+            const gdsScore = reEvalResults.gds.filter(Boolean).length;
+            return { ad8Score, sppbScore, mnaScore, gdsScore };
+          };
+
+          const scores = calculateScores();
+
+          const goNext = () => {
+            window.scrollTo(0, 0);
+            if (step === 2 && !needsReEval) {
+              setStep(4);
+            } else {
+              setStep(prev => prev + 1);
+            }
+          };
+
+          const goBack = () => {
+            window.scrollTo(0, 0);
+            setStep(prev => prev - 1);
+          };
+
+          const printReport = () => {
+            window.print();
+          };
+
+          const downloadImage = () => {
+              if (reportRef.current) {
+                  // Explicitly set background color and force styles
+                  html2canvas(reportRef.current, {
+                      scale: 2, 
+                      useCORS: true,
+                      backgroundColor: "#ffffff",
+                      logging: true,
+                      onclone: (clonedDoc) => {
+                          const element = clonedDoc.querySelector('.report-container');
+                          if(element) {
+                             element.style.color = 'black';
+                             element.style.background = 'white';
+                             // Force text colors to black
+                             element.querySelectorAll('*').forEach(el => {
+                                 const style = window.getComputedStyle(el);
+                                 if (style.color !== 'rgb(255, 255, 255)' && style.color !== 'transparent') {
+                                     el.style.color = '#000000';
+                                 }
+                             });
+                          }
+                      }
+                  }).then(canvas => {
+                      const link = document.createElement('a');
+                      link.download = `ICOPE評估報告_${patientData.name || '長者'}.jpg`;
+                      link.href = canvas.toDataURL('image/jpeg', 1.0);
+                      link.click();
+                  });
+              }
+          };
+
+          return (
+            <div className="min-h-screen bg-gray-50 text-gray-800 font-sans selection:bg-teal-100">
+              
+              <header className="bg-teal-600 text-white p-4 shadow-md print:bg-white print:text-black print:shadow-none print:border-b-2 print:border-black">
+                <div className="max-w-4xl mx-auto flex justify-between items-center">
+                  <div>
+                    <h1 className="text-2xl font-bold flex items-center gap-2">
+                      <ClipboardCheck className="w-8 h-8" />
+                      愛迪樂日間照顧中心
+                    </h1>
+                    <p className="text-sm opacity-90">ICOPE 長者功能評估篩檢系統 (新北泰山版)</p>
+                  </div>
+                  <div className="text-right text-xs print:hidden">
+                    <span className="block opacity-75">步驟 {step} / 4</span>
+                  </div>
+                </div>
+              </header>
+
+              <main className="max-w-4xl mx-auto p-4 print:p-0">
+                {/* Step 1 to 3 omitted for brevity, logic remains same but needs to render */}
+                {step === 1 && (
+                  <div className="bg-white rounded-lg shadow-lg p-6 animate-fade-in">
+                    <h2 className="text-xl font-bold text-teal-700 mb-4 border-b pb-2">1. 個案基本資料</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div><label className="block text-sm font-medium text-gray-700">姓名</label><input type="text" value={patientData.name} onChange={e => setPatientData({...patientData, name: e.target.value})} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700">性別</label><select value={patientData.gender} onChange={e => setPatientData({...patientData, gender: e.target.value})} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"><option value="male">男</option><option value="female">女</option></select></div>
+                      <div><label className="block text-sm font-medium text-gray-700">出生年 (民國)</label><input type="text" placeholder="例如: 45" value={patientData.age} onChange={e => setPatientData({...patientData, age: e.target.value})} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700">主述問題 (Chief Complaint)</label><input type="text" placeholder="例如：最近常跌倒、記憶力變差..." value={patientData.chiefComplaint} onChange={e => setPatientData({...patientData, chiefComplaint: e.target.value})} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700">評估類型</label><select value={patientData.type} onChange={e => setPatientData({...patientData, type: e.target.value})} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"><option value="initial">初次評估</option><option value="followup">追蹤評估</option><option value="posttest">後測</option></select></div>
+                      <div><label className="block text-sm font-medium text-gray-700">評估日期</label><input type="date" value={patientData.visitDate} onChange={e => setPatientData({...patientData, visitDate: e.target.value})} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border" /></div>
+                    </div>
+                    <div className="mt-8 flex justify-end"><button onClick={goNext} className="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-full flex items-center transition">下一步 <ChevronRight className="ml-2" /></button></div>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="bg-white rounded-lg shadow-lg p-6 animate-fade-in">
+                    <h2 className="text-xl font-bold text-teal-700 mb-4 border-b pb-2">2. 六力功能初評</h2>
+                    <div className="space-y-6">
+                      {INITIAL_QUESTIONS.map((domain) => (
+                        <div key={domain.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                          <div className="flex items-center gap-2 mb-3">{domain.icon}<h3 className="font-bold text-lg text-gray-800">{domain.title}</h3></div>
+                          <div className="space-y-3">
+                            {domain.items.map((item) => (
+                              <div key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <span className="text-gray-700 flex-1">{item.text}</span>
+                                <div className="flex gap-2 min-w-[140px]">
+                                  <button onClick={() => handleInitialChange(item.id, true)} className={`flex-1 py-1 px-3 rounded text-sm font-medium border transition ${initialResults[item.id] === true ? (item.failIf ? 'bg-red-100 border-red-500 text-red-700' : 'bg-green-100 border-green-500 text-green-700') : 'bg-white border-gray-300 hover:bg-gray-100'}`}>是</button>
+                                  <button onClick={() => handleInitialChange(item.id, false)} className={`flex-1 py-1 px-3 rounded text-sm font-medium border transition ${initialResults[item.id] === false ? (item.failIf ? 'bg-green-100 border-green-500 text-green-700' : 'bg-red-100 border-red-500 text-red-700') : 'bg-white border-gray-300 hover:bg-gray-100'}`}>否</button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-8 flex justify-between"><button onClick={goBack} className="bg-gray-500 text-white font-bold py-2 px-6 rounded-full flex items-center">上一步</button><button onClick={goNext} className="bg-teal-600 text-white font-bold py-2 px-6 rounded-full flex items-center">{needsReEval ? '進入異常複評' : '查看結果'} <ChevronRight className="ml-2" /></button></div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="bg-white rounded-lg shadow-lg p-6 animate-fade-in">
+                    <h2 className="text-xl font-bold text-teal-700 mb-4 border-b pb-2">3. 異常項目複評</h2>
+                    <p className="mb-4 text-gray-600 bg-yellow-50 p-3 rounded border border-yellow-200 text-sm">請針對異常項目進行深入評估。</p>
+                    <div className="space-y-8">
+                      {domainStatus.cognition && <div className="border-l-4 border-purple-500 pl-4 py-2"><h3 className="font-bold text-lg text-purple-700 mb-2">認知複評 (AD8)</h3><div className="grid gap-2">{AD8_QUESTIONS.map((q, idx) => (<label key={idx} className="flex items-center space-x-3 p-2 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={reEvalResults.ad8[idx]} onChange={(e) => {const newAd8 = [...reEvalResults.ad8]; newAd8[idx] = e.target.checked; setReEvalResults({...reEvalResults, ad8: newAd8});}} className="w-5 h-5 text-purple-600" /><span>{q}</span></label>))}</div></div>}
+                      {domainStatus.mobility && <div className="border-l-4 border-blue-500 pl-4 py-2"><h3 className="font-bold text-lg text-blue-700 mb-2">行動複評 (SPPB)</h3><div className="grid gap-4 md:grid-cols-3"><div className="bg-gray-50 p-3 rounded"><label>平衡</label><select className="w-full border p-1" value={reEvalResults.sppb.balance} onChange={(e) => setReEvalResults({...reEvalResults, sppb: {...reEvalResults.sppb, balance: e.target.value}})}><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div><div className="bg-gray-50 p-3 rounded"><label>4米行走</label><select className="w-full border p-1" value={reEvalResults.sppb.gait} onChange={(e) => setReEvalResults({...reEvalResults, sppb: {...reEvalResults.sppb, gait: e.target.value}})}><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div><div className="bg-gray-50 p-3 rounded"><label>椅子起立</label><select className="w-full border p-1" value={reEvalResults.sppb.chair} onChange={(e) => setReEvalResults({...reEvalResults, sppb: {...reEvalResults.sppb, chair: e.target.value}})}><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div></div></div>}
+                      {domainStatus.nutrition && <div className="border-l-4 border-orange-500 pl-4 py-2"><h3 className="font-bold text-lg text-orange-700 mb-2">營養複評 (MNA-SF)</h3><div className="space-y-3">{MNA_SF_QUESTIONS.map((item, idx) => (<div key={idx} className="bg-gray-50 p-3 rounded"><p className="font-medium mb-2">{item.q}</p><div className="flex flex-wrap gap-2">{item.options.map((opt, optIdx) => (<button key={optIdx} onClick={() => {const newMna = [...reEvalResults.mna]; newMna[idx] = opt.score; setReEvalResults({...reEvalResults, mna: newMna});}} className={`px-3 py-1 text-sm border rounded ${reEvalResults.mna[idx] === opt.score ? 'bg-orange-500 text-white' : 'bg-white'}`}>{opt.score}: {opt.text}</button>))}</div></div>))}</div></div>}
+                      {domainStatus.depression && <div className="border-l-4 border-yellow-500 pl-4 py-2"><h3 className="font-bold text-lg text-yellow-700 mb-2">憂鬱複評 (GDS-15)</h3><div className="grid md:grid-cols-2 gap-2">{GDS_15_QUESTIONS.map((q, idx) => (<label key={idx} className="flex items-center space-x-3 p-2 hover:bg-gray-50 rounded border cursor-pointer"><input type="checkbox" checked={reEvalResults.gds[idx]} onChange={(e) => {const newGds = [...reEvalResults.gds]; newGds[idx] = e.target.checked; setReEvalResults({...reEvalResults, gds: newGds});}} className="w-5 h-5 text-yellow-600" /><span>{q}</span></label>))}</div></div>}
+                      {(domainStatus.vision || domainStatus.hearing) && <div className="border-l-4 border-gray-400 pl-4 py-2 bg-gray-50"><p>視力/聽力異常：建議直接轉介。</p></div>}
+                    </div>
+                    <div className="mt-8 flex justify-between"><button onClick={goBack} className="bg-gray-500 text-white font-bold py-2 px-6 rounded-full flex items-center">上一步</button><button onClick={goNext} className="bg-teal-600 text-white font-bold py-2 px-6 rounded-full flex items-center">產出報告 <ChevronRight className="ml-2" /></button></div>
+                  </div>
+                )}
+
+                {/* Step 4: Final Report - The critical part for Image Generation */}
+                {step === 4 && (
+                  <div className="report-container bg-white rounded-lg shadow-lg p-8 animate-fade-in print:shadow-none print:w-full print:p-0" ref={reportRef} style={{background: 'white', color: 'black'}}>
+                    
+                    <div className="text-center border-b-2 border-teal-600 pb-4 mb-6">
+                      <h2 className="text-3xl font-bold text-gray-900">ICOPE 長者功能評估結果報告書</h2>
+                      <p className="text-gray-700 mt-2">新北市泰山區資源整合版</p>
+                    </div>
+
+                    <div className="bg-gray-100 p-4 rounded mb-6 border border-gray-300 print:bg-white print:border-black">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-black">
+                        <div><span className="font-bold">姓名:</span> {patientData.name}</div>
+                        <div><span className="font-bold">性別:</span> {patientData.gender === 'male' ? '男' : '女'}</div>
+                        <div><span className="font-bold">年齡:</span> {patientData.age}</div>
+                        <div><span className="font-bold">日期:</span> {patientData.visitDate}</div>
+                        <div className="col-span-2"><span className="font-bold">主述問題:</span> {patientData.chiefComplaint || '無'}</div>
+                      </div>
+                    </div>
+                    
+                    {/* Visual Chart Area */}
+                    <div className="mb-8 flex flex-col md:flex-row gap-8 items-start">
+                        <div className="flex-1 w-full">
+                           <h3 className="text-xl font-bold text-teal-800 mb-3 border-l-4 border-teal-600 pl-3 flex items-center gap-2"><ChartPie /> 評估結果總表</h3>
+                           <table className="w-full text-left border-collapse text-black">
+                            <thead><tr className="bg-gray-200 text-black border-b border-gray-400"><th className="p-3">面向</th><th className="p-3">結果</th><th className="p-3">建議</th></tr></thead>
+                            <tbody className="text-sm">
+                              <tr className="border-b border-gray-300"><td className="p-3 flex items-center gap-2"><Brain className="w-4 h-4" /> 認知</td><td className={`p-3 font-bold ${domainStatus.cognition ? 'text-red-700' : 'text-green-700'}`}>{domainStatus.cognition ? '異常' : '通過'}</td><td className="p-3">{domainStatus.cognition ? '轉介神經內科' : '定期追蹤'}</td></tr>
+                              <tr className="border-b border-gray-300"><td className="p-3 flex items-center gap-2"><Activity className="w-4 h-4" /> 行動</td><td className={`p-3 font-bold ${domainStatus.mobility ? 'text-red-700' : 'text-green-700'}`}>{domainStatus.mobility ? '異常' : '通過'}</td><td className="p-3">{domainStatus.mobility ? '轉介復健/體能' : '定期追蹤'}</td></tr>
+                              <tr className="border-b border-gray-300"><td className="p-3 flex items-center gap-2"><Utensils className="w-4 h-4" /> 營養</td><td className={`p-3 font-bold ${domainStatus.nutrition ? 'text-red-700' : 'text-green-700'}`}>{domainStatus.nutrition ? '異常' : '通過'}</td><td className="p-3">{domainStatus.nutrition ? '轉介營養諮詢' : '定期追蹤'}</td></tr>
+                              <tr className="border-b border-gray-300"><td className="p-3 flex items-center gap-2"><Eye className="w-4 h-4" /> 視力</td><td className={`p-3 font-bold ${domainStatus.vision ? 'text-red-700' : 'text-green-700'}`}>{domainStatus.vision ? '異常' : '通過'}</td><td className="p-3">{domainStatus.vision ? '轉介眼科' : '定期追蹤'}</td></tr>
+                              <tr className="border-b border-gray-300"><td className="p-3 flex items-center gap-2"><Ear className="w-4 h-4" /> 聽力</td><td className={`p-3 font-bold ${domainStatus.hearing ? 'text-red-700' : 'text-green-700'}`}>{domainStatus.hearing ? '異常' : '通過'}</td><td className="p-3">{domainStatus.hearing ? '轉介耳鼻喉' : '定期追蹤'}</td></tr>
+                              <tr className="border-b border-gray-300"><td className="p-3 flex items-center gap-2"><Smile className="w-4 h-4" /> 憂鬱</td><td className={`p-3 font-bold ${domainStatus.depression ? 'text-red-700' : 'text-green-700'}`}>{domainStatus.depression ? '異常' : '通過'}</td><td className="p-3">{domainStatus.depression ? '轉介身心科' : '定期追蹤'}</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        
+                        {/* Radar Chart */}
+                        <div className="flex-1 w-full flex justify-center pt-4">
+                            <RadarChart status={domainStatus} />
+                        </div>
+                    </div>
+
+                    {/* Resources */}
+                    {needsReEval ? (
+                       <div className="mb-8 break-inside-avoid text-black">
+                         <h3 className="text-xl font-bold text-orange-800 mb-3 border-l-4 border-orange-600 pl-3 flex items-center gap-2"><MapPin className="w-5 h-5" /> 介入計畫與新北泰山區轉介資源</h3>
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {domainStatus.cognition && (
+                              <div className="border rounded p-4 bg-white shadow-sm border-l-4 border-l-purple-500 border-gray-300">
+                                 <h4 className="font-bold text-purple-800 mb-2 border-b border-purple-200 pb-1">認知功能資源</h4>
+                                 <ul className="text-sm space-y-2 text-black">
+                                    {TAISHAN_RESOURCES.cognition.map((r, i) => (<li key={i} className="flex flex-col mb-1"><span className="font-bold flex justify-between">{r.name} <span className="text-xs text-white bg-gray-600 px-1 rounded">{r.type}</span></span><span className="text-gray-700 text-xs">{r.address}</span><span className="text-teal-800 text-xs">{r.phone}</span></li>))}
+                                 </ul>
+                              </div>
+                            )}
+                            {domainStatus.mobility && (
+                              <div className="border rounded p-4 bg-white shadow-sm border-l-4 border-l-blue-500 border-gray-300">
+                                 <h4 className="font-bold text-blue-800 mb-2 border-b border-blue-200 pb-1">行動能力資源</h4>
+                                 <ul className="text-sm space-y-2 text-black">
+                                    {TAISHAN_RESOURCES.mobility.map((r, i) => (<li key={i} className="flex flex-col mb-1"><span className="font-bold flex justify-between">{r.name} <span className="text-xs text-white bg-gray-600 px-1 rounded">{r.type}</span></span><span className="text-gray-700 text-xs">{r.address}</span><span className="text-teal-800 text-xs">{r.phone}</span></li>))}
+                                 </ul>
+                              </div>
+                            )}
+                            {domainStatus.nutrition && (
+                              <div className="border rounded p-4 bg-white shadow-sm border-l-4 border-l-orange-500 border-gray-300">
+                                 <h4 className="font-bold text-orange-800 mb-2 border-b border-orange-200 pb-1">營養資源</h4>
+                                 <ul className="text-sm space-y-2 text-black">
+                                    {TAISHAN_RESOURCES.nutrition.map((r, i) => (<li key={i} className="flex flex-col mb-1"><span className="font-bold flex justify-between">{r.name} <span className="text-xs text-white bg-gray-600 px-1 rounded">{r.type}</span></span><span className="text-gray-700 text-xs">{r.address}</span><span className="text-teal-800 text-xs">{r.phone}</span></li>))}
+                                 </ul>
+                              </div>
+                            )}
+                             {domainStatus.vision && (
+                              <div className="border rounded p-4 bg-white shadow-sm border-l-4 border-l-teal-500 border-gray-300">
+                                 <h4 className="font-bold text-teal-800 mb-2 border-b border-teal-200 pb-1">視力資源</h4>
+                                 <ul className="text-sm space-y-2 text-black">
+                                    {TAISHAN_RESOURCES.vision.map((r, i) => (<li key={i} className="flex flex-col mb-1"><span className="font-bold flex justify-between">{r.name} <span className="text-xs text-white bg-gray-600 px-1 rounded">{r.type}</span></span><span className="text-gray-700 text-xs">{r.address}</span><span className="text-teal-800 text-xs">{r.phone}</span></li>))}
+                                 </ul>
+                              </div>
+                            )}
+                            {domainStatus.hearing && (
+                              <div className="border rounded p-4 bg-white shadow-sm border-l-4 border-l-pink-500 border-gray-300">
+                                 <h4 className="font-bold text-pink-800 mb-2 border-b border-pink-200 pb-1">聽力資源</h4>
+                                 <ul className="text-sm space-y-2 text-black">
+                                    {TAISHAN_RESOURCES.hearing.map((r, i) => (<li key={i} className="flex flex-col mb-1"><span className="font-bold flex justify-between">{r.name} <span className="text-xs text-white bg-gray-600 px-1 rounded">{r.type}</span></span><span className="text-gray-700 text-xs">{r.address}</span><span className="text-teal-800 text-xs">{r.phone}</span></li>))}
+                                 </ul>
+                              </div>
+                            )}
+                            {domainStatus.depression && (
+                              <div className="border rounded p-4 bg-white shadow-sm border-l-4 border-l-yellow-500 border-gray-300">
+                                 <h4 className="font-bold text-yellow-800 mb-2 border-b border-yellow-200 pb-1">心理支持資源</h4>
+                                 <ul className="text-sm space-y-2 text-black">
+                                    {TAISHAN_RESOURCES.depression.map((r, i) => (<li key={i} className="flex flex-col mb-1"><span className="font-bold flex justify-between">{r.name} <span className="text-xs text-white bg-gray-600 px-1 rounded">{r.type}</span></span><span className="text-gray-700 text-xs">{r.address}</span><span className="text-teal-800 text-xs">{r.phone}</span></li>))}
+                                 </ul>
+                              </div>
+                            )}
+                         </div>
+                       </div>
+                    ) : (
+                      <div className="bg-green-50 border border-green-300 rounded p-6 text-center mb-8">
+                        <h3 className="text-xl font-bold text-green-800 flex items-center justify-center gap-2"><HeartHandshake /> 恭喜！目前功能評估皆正常</h3>
+                        <p className="text-green-800 mt-2">請持續保持健康生活型態，並建議每3-6個月進行一次定期追蹤。</p>
+                      </div>
+                    )}
+
+                    <div className="mt-8 border-t border-black pt-4 text-black">
+                      <div className="flex justify-between items-end">
+                        <div className="text-sm">
+                           <p className="font-bold">追蹤計畫：</p>
+                           <p>□ 安排一個月後 ({new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0]}) 追蹤。</p>
+                        </div>
+                        <div className="text-right">
+                           <div className="mb-8 border-b border-black w-32 inline-block"></div>
+                           <p className="text-sm">評估人員簽章</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* New Footer */}
+                    <div className="mt-8 pt-4 border-t border-gray-300 text-center text-xs text-gray-600">
+                        © 2025 愛迪樂日間照顧中心 | ICOPE長者量六力評估及轉介系統
+                    </div>
+
+                    <div className="download-btn-group mt-8 flex flex-col sm:flex-row gap-4 justify-center print:hidden">
+                      <button onClick={printReport} className="bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-8 rounded-full flex items-center justify-center shadow-lg transform hover:scale-105 transition">
+                        <Printer className="mr-2" /> 下載 PDF / 列印
+                      </button>
+                      <button onClick={downloadImage} className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full flex items-center justify-center shadow-lg transform hover:scale-105 transition">
+                        <Download className="mr-2" /> 下載圖片 (.jpg)
+                      </button>
+                      <button onClick={() => {if(confirm("確定要重新開始嗎？未儲存的資料將會遺失。")) {window.location.reload();}}} className="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 px-8 rounded-full flex items-center justify-center">重新評估</button>
+                    </div>
+
+                  </div>
+                )}
+
+              </main>
+
+              <footer className="bg-gray-800 text-white p-4 mt-8 text-center text-sm print:hidden">
+                <p>© 2025 愛迪樂日間照顧中心 | ICOPE長者量六力評估及轉介系統</p>
+              </footer>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
